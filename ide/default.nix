@@ -11,5 +11,6 @@
     ./direnv.nix
     ./treesit-fold.nix
     ./magit.nix
+    ./git-modes.nix
   ];
 }

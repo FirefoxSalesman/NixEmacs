@@ -1040,6 +1040,9 @@ Enables [[https://github.com/magit/forge][forge]] & [[https://github.com/wanders
 ***** =programs.emacs.init.ide.magit.todo=
 Enables [[https://github.com/alphapapa/magit-todos][magit-todos]], allowing you to see project todos in your magit-status buffer.
 
+**** =programs.emacs.init.ide.git-modes.enable=
+Enables major modes for git files.
+
 **** Treesit Fold
 ***** =programs.emacs.init.ide.treesit-fold.enable=
 Enables code folding with treesitter

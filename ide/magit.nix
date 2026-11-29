@@ -50,7 +50,7 @@ in
       enable = true;
       after = [ "forge" ];
       init = ''
-        	(with-eval-after-load 'evil-collection-magit
+        (with-eval-after-load 'evil-collection-magit
                   (dolist (binding evil-collection-magit-mode-map-bindings)
                     (pcase-let* ((`(,states _ ,evil-binding ,fn) binding))
                       (dolist (state states)
@@ -58,7 +58,7 @@ in
                   (evil-set-initial-state 'code-review-mode evil-default-state))
       '';
       config = ''
-        	(transient-append-suffix 'magit-merge "d"
+        (transient-append-suffix 'magit-merge "d"
                   '("y" "Review pull request" +magit/start-code-review))
                 (with-eval-after-load 'forge
                   (transient-append-suffix 'forge-dispatch "c u"
