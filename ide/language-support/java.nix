@@ -10,10 +10,7 @@ let
   completions = config.programs.emacs.init.completions;
 in
 {
-  options.programs.emacs.init.ide.languages.java = {
-    enable = lib.mkEnableOption "enables java support";
-    moreEglot = lib.mkEnableOption "Installs eglot-java. This means you can use more of jdtls's features, but emacs will have to install it for you (rather than nix)";
-  };
+  options.programs.emacs.init.ide.languages.java.enable = lib.mkEnableOption "enables java support";
 
   config = lib.mkIf ide.languages.java.enable {
     programs.emacs.init = {
@@ -54,19 +51,69 @@ in
           };
           extraPackages =
             if
-              ide.lsp.enable
-              || ide.lspce.enable
-              || (ide.lsp-bridge.enable && !ide.dap.enable)
-              || (ide.eglot.enable && !ide.languages.java.moreEglot)
+              ide.lsp.enable || ide.lspce.enable || (ide.lsp-bridge.enable && !ide.dap.enable) || ide.eglot.enable
             then
               with pkgs; [ jdt-language-server ]
             else
               [ ];
           mode = [ ''"\\.java\\'"'' ];
           lsp = ide.lsp.enable;
-          eglot = ide.eglot.enable;
+          eglot = lib.mkIf ide.eglot.enable ''("jdtls" :initializationOptions eglot-jdtls-init-opts)'';
           symex = ide.symex;
           lspce = lib.mkIf ide.lspce.enable ''"java" "jdtls"'';
+          # https://github.com/yveszoundi/eglot-java/pull/68/files
+          # This was robo-extracted from eglot-java. I would've left it alone if the server actually started properly.
+          config = lib.mkIf ide.eglot.enable ''
+            (defun eglot-java--make-path (root-dir &rest path-elements)
+              "Compose a path from a base folder ROOT-DIR and a set of items PATH-ELEMENTS."
+              (let ((new-path          (expand-file-name root-dir))
+                    (new-path-elements path-elements))
+                (dolist (p new-path-elements)
+                  (setq new-path (concat (file-name-as-directory new-path) p)))
+                new-path))
+
+            (defun eglot-java--server ()
+              "Return the Eglot server responsible for the current project.
+            Unlike `eglot-current-server' this also finds the server from
+            buffers Eglot does not manage, such as the minibuffer in which
+            `consult-eglot-symbols' previews `jdt://' locations."
+              (or (eglot-current-server)
+                  (when-let* ((project (project-current))
+                              (servers (gethash project eglot--servers-by-project)))
+                    (car servers))))
+
+            (defun eglot-java--jdt-uri-handler (_operation &rest args)
+              "Support Eclipse jdtls `jdt://' uri scheme."
+              (let* ((uri (car args))
+                     (server (eglot-java--server))
+                     (root (or (and server
+                                    (ignore-errors
+                                      (project-root (eglot--project server))))
+                               (when-let* ((project (project-current)))
+                                 (project-root project))
+                               default-directory))
+                     (cache-dir (expand-file-name ".eglot-java" root))
+                     (source-file
+                      (expand-file-name
+                       (eglot-java--make-path
+                        cache-dir
+                        (save-match-data
+                          (when (string-match "jdt://contents/\\(.*?\\)/\\(.*\\)\\.\\(java\\|class\\)\\?" uri)
+                            (format "%s.java" (replace-regexp-in-string "/" "." (match-string 2 uri) t t))))))))
+                (unless (file-readable-p source-file)
+                  (unless server
+                    (user-error "No Eglot server available to fetch %s" uri))
+                  (let ((content (jsonrpc-request server :java/classFileContents (list :uri uri)))
+                        (metadata-file (format "%s.%s.metadata"
+                                               (file-name-directory source-file)
+                                               (file-name-base source-file))))
+                    (unless (file-directory-p cache-dir) (make-directory cache-dir t))
+                    (with-temp-file source-file (insert content))
+                    (with-temp-file metadata-file (insert uri))))
+                source-file))
+
+            (add-to-list 'file-name-handler-alist '("\\`jdt://" . eglot-java--jdt-uri-handler))
+          '';
         };
 
         lsp-java = lib.mkIf ide.lsp.enable {
@@ -79,7 +126,7 @@ in
               "(require 'dap-java)"
             else
               ''
-                    ;; https://github.com/emacs-lsp/lsp-java/issues/487
+                ;; https://github.com/emacs-lsp/lsp-java/issues/487
                     (defun java-server-subdir-for-jar (orig &rest args)
                       "Add nix subdir to `lsp-java-server-install-dir' so that the lsp test
                 succeeds."
@@ -92,39 +139,6 @@ in
                     ;; https://github.com/emacs-lsp/lsp-java/issues/421
                     (defun lsp-java--ls-command () "jdtls")
               '';
-        };
-
-        eglot-java = lib.mkIf ide.languages.java.moreEglot {
-          enable = true;
-          hook = [
-            {
-              names = [ "java-ts-mode" ];
-              actions = [ "'eglot-java-mode" ];
-            }
-          ];
-          # https://github.com/yveszoundi/eglot-java/pull/68/files
-          config = ''
-            (defun eglot-java--jdt-uri-handler (_operation &rest args)
-              "Support Eclipse jdtls `jdt://' uri scheme."
-              (let* ((uri (car args))
-                     (cache-dir (expand-file-name ".eglot-java" (project-root (project-current t))))
-                     (source-file
-                      (expand-file-name
-                       (eglot-java--make-path
-                        cache-dir
-                        (save-match-data
-                          (when (string-match "jdt://contents/\\(.*?\\)/\\(.*\\)\.\\(java\\|class\\)\\?" uri)
-                            (format "%s.java" (replace-regexp-in-string "/" "." (match-string 2 uri) t t))))))))
-                (unless (file-readable-p source-file)
-                  (let ((content (jsonrpc-request (eglot-java--find-server) :java/classFileContents (list :uri uri)))
-                        (metadata-file (format "%s.%s.metadata"
-                                               (file-name-directory source-file)
-                                               (file-name-base source-file))))
-                    (unless (file-directory-p cache-dir) (make-directory cache-dir t))
-                    (with-temp-file source-file (insert content))
-                    (with-temp-file metadata-file (insert uri))))
-                source-file))
-          '';
         };
       };
     };
