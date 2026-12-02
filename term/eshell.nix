@@ -49,6 +49,17 @@ in
             ];
           }
         ];
+        config = ''
+          (advice-add 'eshell-read-aliases-list :after (lambda (&rest _)
+                                        (dolist (alias '(${
+                                          lib.optionals (config.home.shellAliases != { }) (
+                                            lib.concatStringsSep " " (
+                                              lib.mapAttrsToList (n: v: ''("${n}" "${v} $*")'') config.home.shellAliases
+                                            )
+                                          )
+                                        }))
+                                                      (add-to-list 'eshell-command-aliases-list alias))))
+        '';
         generalOne.global-leader."t" = lib.mkIf keybinds.leader-key.enable "'eshell";
         generalOneConfig.eshell-mode-map = lib.mkIf keybinds.evil.enable {
           "M-${keybinds.evil.keys.up}" = lib.mkDefault "'eshell-previous-matching-input-from-input";
