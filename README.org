@@ -1043,6 +1043,9 @@ Enables [[https://github.com/alphapapa/magit-todos][magit-todos]], allowing you 
 **** =programs.emacs.init.ide.git-modes.enable=
 Enables major modes for git files.
 
+**** =programs.emacs.init.ide.git-blame.enable=
+Shows git blame information in an overlay using blamer.
+
 **** Treesit Fold
 ***** =programs.emacs.init.ide.treesit-fold.enable=
 Enables code folding with treesitter
