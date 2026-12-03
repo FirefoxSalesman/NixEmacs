@@ -174,7 +174,7 @@ in
       setopt.mcp-hub-servers = lib.optionals (config.programs.mcp.servers != { }) (
         lib.mapAttrsToList (
           n: v:
-          if v.enabled != false || v.disabled != true then
+          if v.enabled && !v.disabled then
             let
               name = ''"${n}"'';
               test =
@@ -182,7 +182,7 @@ in
                 if v."${attr}" != null then pass else fail;
               commandOrUrl = test "command" ''':command "${v.command}" ${
                 test "args" "':args '(${lib.concatMapStrings (x: ''"${x}" '') v.args}) " ""
-              }'' (test "url " ''':url "${v.url} "'' "");
+              }'' (test "url" ''':url "${v.url} "'' "");
               env =
                 if v.env != { } then
                   "':env '(${
