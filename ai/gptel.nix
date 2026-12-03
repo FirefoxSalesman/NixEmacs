@@ -176,7 +176,7 @@ in
           (
             lib.mapAttrsToList (
               n: v:
-              if v.enabled == true && (v.disabled != null && v.disabled != false) then
+              if v.enabled == true then
                 let
                   name = ''"${n}"'';
                   test =
