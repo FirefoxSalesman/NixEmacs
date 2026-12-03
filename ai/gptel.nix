@@ -174,7 +174,7 @@ in
       setopt.mcp-hub-servers = lib.optionals (config.programs.mcp.servers != { }) (
         lib.mapAttrsToList (
           n: v:
-          if v.enabled && !v.disabled then
+          if v.enabled == true && v.disabled != false then
             let
               name = ''"${n}"'';
               test =
